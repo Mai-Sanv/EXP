@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مصاريف البناء</title>
+<meta name="claude:search" content="موقع بسيط لحساب مصاريف بناء المنزل: أربعة أقسام هي تكاليف البناء وتشطيب المنزل وأثاث المنزل ومصاريف أخرى. تضيف البنود والمبالغ وترى مجموع كل قسم والمجموع الكلي. بتصميم كحلي هادئ، ويشبه جدول إكسيل للميزانية.">
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#030e23;--accent:#1e3152;--muted:#6b7285;--line:#d5d9e2;--input:#fff;--soft:#e8ebf2;--danger:#b4413f;--on-accent:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1220;--card:#131c2e;--ink:#eef1f7;--accent:#5b7bb0;--muted:#9aa3b8;--line:#2a3550;--input:#0e1626;--soft:#1b2640;--danger:#e07a77;--on-accent:#fff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a1220;--card:#131c2e;--ink:#eef1f7;--accent:#5b7bb0;--muted:#9aa3b8;--line:#2a3550;--input:#0e1626;--soft:#1b2640;--danger:#e07a77;--on-accent:#fff;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 24px}
+h1{font-size:22px;margin:8px 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.top label{font-size:13px;color:var(--muted)}
+input{font:inherit;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
+input:focus{outline:2px solid var(--accent);outline-offset:0}
+.cur{width:110px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:center;background:var(--accent);color:var(--on-accent);padding:11px 14px;font-weight:700}
+.rows{padding:10px 12px 4px}
+.row{display:grid;grid-template-columns:1fr 112px 36px;gap:8px;margin-bottom:8px}
+.row .amt{text-align:center}
+.del{border:1px solid var(--line);background:var(--soft);color:var(--danger);border-radius:10px;font-size:18px;cursor:pointer}
+.foot{display:flex;justify-content:space-between;padding:10px 14px;background:var(--soft);font-weight:700;border-top:1px solid var(--line)}
+.add{margin:2px 12px 12px;border:1px dashed var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
+.total{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;background:var(--accent);color:var(--on-accent);border-radius:16px;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));font-weight:700;font-size:18px;box-shadow:0 -4px 16px rgba(0,0,0,.15)}
+.reset{display:block;margin:16px auto 0;border:0;background:none;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer}
+.reset.sure{color:var(--danger);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <h1>مصاريف البناء</h1>
+  <div id="sections"></div>
+  <div class="total"><span>المجموع الكلي للمصاريف</span><span id="grand">0</span></div>
+  <button class="reset" id="reset">مسح كل البيانات</button>
+</main>
+<script>
+var KEY="construction-expenses-v1";
+var NAMES=["تكاليف البناء","تشطيب المنزل","أثاث المنزل","مصاريف أخرى"];
+var state=load();
+function fresh(){return{cur:"",s:NAMES.map(function(){return[{n:"",a:""}]})}}
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&v.s&&v.s.length===4)return v}catch(e){}return fresh()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function fmt(x){return x.toLocaleString("en-US",{maximumFractionDigits:2})+(state.cur?" "+state.cur:"")}
+function sum(i){return state.s[i].reduce(function(t,r){return t+(parseFloat(r.a)||0)},0)}
+function totals(){var g=0;NAMES.forEach(function(_,i){var s=sum(i);g+=s;document.getElementById("sub"+i).textContent=fmt(s)});document.getElementById("grand").textContent=fmt(g)}
+function render(){
+  var box=document.getElementById("sections");box.innerHTML="";
+  NAMES.forEach(function(name,i){
+    var c=document.createElement("section");c.className="card";
+    c.innerHTML='<div class="head"><span>'+name+'</span></div><div class="rows" id="rows'+i+'"></div><button class="add" data-i="'+i+'">+ إضافة بند</button><div class="foot"><span>مجموع '+name+'</span><span id="sub'+i+'"></span></div>';
+    box.appendChild(c);
+    var rows=c.querySelector(".rows");
+    state.s[i].forEach(function(r,j){
+      var d=document.createElement("div");d.className="row";
+      var n=document.createElement("input");n.placeholder="البند";n.value=r.n;n.setAttribute("aria-label","اسم البند");
+      var a=document.createElement("input");a.className="amt";a.placeholder="المبلغ";a.type="number";a.inputMode="decimal";a.min="0";a.value=r.a;a.setAttribute("aria-label","المبلغ");
+      var x=document.createElement("button");x.className="del";x.textContent="×";x.setAttribute("aria-label","حذف البند");
+      n.oninput=function(){r.n=n.value;save()};
+      a.oninput=function(){r.a=a.value;save();totals()};
+      x.onclick=function(){state.s[i].splice(j,1);if(!state.s[i].length)state.s[i].push({n:"",a:""});save();render()};
+      d.appendChild(n);d.appendChild(a);d.appendChild(x);rows.appendChild(d);
+    });
+  });
+  document.querySelectorAll(".add").forEach(function(b){b.onclick=function(){state.s[+b.dataset.i].push({n:"",a:""});save();render()}});
+  totals();
+}
+var rs=document.getElementById("reset"),t;
+rs.onclick=function(){
+  if(rs.classList.contains("sure")){state=fresh();save();render();rs.classList.remove("sure");rs.textContent="مسح كل البيانات";clearTimeout(t);return}
+  rs.classList.add("sure");rs.textContent="اضغط مرة ثانية للتأكيد";
+  t=setTimeout(function(){rs.classList.remove("sure");rs.textContent="مسح كل البيانات"},3500);
+};
+render();
+</script>
+</body>
+</html>
